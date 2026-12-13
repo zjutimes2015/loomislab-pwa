@@ -52,18 +52,40 @@ const S = {
   stepEnter: performance.now(),
 };
 
+const CLOUD_ANALYTICS_EVENTS = new Set([
+  'page_open',
+  'switch_tab',
+  'analyze_ok',
+  'wc_pick_color',
+  'critique_run',
+  'export_png',
+  'demo_loomis',
+]);
+
 function logEvent(type, extra = {}) {
   const now = performance.now();
-  S.events.push({
+  const payload = {
     t: Date.now(),
     tab: S.tab,
     type,
     step: S.step,
     dwellMs: Math.round(now - S.stepEnter),
     ...extra,
-  });
+  };
+  S.events.push(payload);
   if (S.events.length > 5000) S.events = S.events.slice(-5000);
   localStorage.setItem('loomislab_events_v2', JSON.stringify(S.events));
+
+  // 上报匿名功能事件至 Vercel Web Analytics（仅关键漏斗指标，零 PII / 不传照片）
+  if (CLOUD_ANALYTICS_EVENTS.has(type) && typeof window.va === 'function') {
+    const flatData = { tab: S.tab, step: S.step };
+    for (const [k, v] of Object.entries(extra)) {
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+        flatData[k] = v;
+      }
+    }
+    window.va('event', { name: type, data: flatData });
+  }
 }
 
 function setStatus(id, msg, kind = '') {

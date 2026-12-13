@@ -9,6 +9,11 @@
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/style.css">
   <script src="https://fastly.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+  <!-- Vercel Web Analytics（无 Cookie 匿名访问与漏斗事件统计） -->
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <header>
@@ -60,7 +65,7 @@
               <span id="valRoll">-2°</span>
             </div>
           </div>
-          <p class="note">开启 MediaPipe <code>outputFacialTransformationMatrixes</code> 精确解算 3D 姿态；首次分析需下载约 4MB 模型，演示模式可离线即玩。</p>
+          <p class="note">开启 MediaPipe <code>outputFacialTransformationMatrixes</code> 精确解算 3D 姿态；3.6MB 人脸模型已同源托管（国内直连可用），演示模式可离线即玩。</p>
         </div>
 
         <div class="card">

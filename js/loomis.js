@@ -414,24 +414,32 @@ export async function ensureFaceLandmarker(onStatus) {
   if (loadingPromise) return loadingPromise;
 
   loadingPromise = (async () => {
-    onStatus?.('正在加载 MediaPipe 478点 + 4×4 3D 姿态模型（约 4MB，仅首次）…');
+    onStatus?.('正在加载本地托管的 MediaPipe 478点 + 4×4 3D 姿态模型（约 3.6MB，仅首次）…');
     const { FaceLandmarker, FilesetResolver } = await import(
       'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
     );
     const fileset = await FilesetResolver.forVisionTasks(
       'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
     );
-    cachedLandmarker = await FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath:
-          'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-        delegate: 'GPU',
-      },
-      runningMode: 'IMAGE',
-      numFaces: 1,
-      outputFacialTransformationMatrixes: true,
-    });
-    onStatus?.('MediaPipe 3D 模型就绪（已开启 4×4 姿态矩阵）。');
+    const localModelUrl = new URL('../models/face_landmarker.task', import.meta.url).href;
+    const remoteModelUrl =
+      'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+    const createWithPath = (modelAssetPath) =>
+      FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath, delegate: 'GPU' },
+        runningMode: 'IMAGE',
+        numFaces: 1,
+        outputFacialTransformationMatrixes: true,
+      });
+
+    try {
+      cachedLandmarker = await createWithPath(localModelUrl);
+      onStatus?.('MediaPipe 3D 模型就绪（同源本地托管 · 已开启 4×4 姿态矩阵）。');
+    } catch {
+      cachedLandmarker = await createWithPath(remoteModelUrl);
+      onStatus?.('MediaPipe 3D 模型就绪（CDN 回退 · 已开启 4×4 姿态矩阵）。');
+    }
     return cachedLandmarker;
   })().finally(() => {
     loadingPromise = null;

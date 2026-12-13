@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c0563b">
+  <title>LoomisLab · AI 美术教练 PWA MVP</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="https://fastly.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="./icons/icon.svg" alt="LoomisLab">
+      <h1>LoomisLab</h1>
+      <span class="tag">PWA MVP v2.0</span>
+    </div>
+
+    <nav class="tabs" aria-label="功能模块">
+      <button class="tab-btn active" data-tab="loomis">1. 3D 素描结构</button>
+      <button class="tab-btn" data-tab="watercolor">2. 水彩明度 &amp; 混色</button>
+      <button class="tab-btn" data-tab="critique">3. 纸稿透视纠错</button>
+    </nav>
+
+    <div class="header-right">
+      <span class="privacy">🔒 100% 端侧计算 · 照片不出设备</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== 工作台 1：3D Loomis 素描结构 ==================== -->
+    <section id="ws-loomis" class="workspace active">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>1 · 输入照片（4×4 3D 姿态矩阵）</h2>
+          <div class="btnrow">
+            <button id="btnDemo" class="primary">理想头 3D 演示</button>
+            <button id="btnUpload">上传照片</button>
+            <button id="btnCam">开摄像头</button>
+            <button id="btnShot" disabled>拍照分析</button>
+          </div>
+          <input type="file" id="fileFace" accept="image/*" style="display:none">
+
+          <div id="demoSliders" style="margin-top:10px">
+            <div class="slider-row">
+              <label for="rngYaw">左右转头 Yaw</label>
+              <input type="range" id="rngYaw" min="-60" max="60" value="22">
+              <span id="valYaw">22°</span>
+            </div>
+            <div class="slider-row">
+              <label for="rngPitch">抬头低头 Pitch</label>
+              <input type="range" id="rngPitch" min="-35" max="35" value="6">
+              <span id="valPitch">6°</span>
+            </div>
+            <div class="slider-row">
+              <label for="rngRoll">歪头倾斜 Roll</label>
+              <input type="range" id="rngRoll" min="-30" max="30" value="-2">
+              <span id="valRoll">-2°</span>
+            </div>
+          </div>
+          <p class="note">开启 MediaPipe <code>outputFacialTransformationMatrixes</code> 精确解算 3D 姿态；首次分析需下载约 4MB 模型，演示模式可离线即玩。</p>
+        </div>
+
+        <div class="card">
+          <h2>2 · 6 步结构教程（支持 ← / → 键）</h2>
+          <div class="steps" id="stepList"></div>
+        </div>
+
+        <div class="card">
+          <h2>图例与导出</h2>
+          <div class="legend">
+            <div><span class="dash"></span>虚线 = Loomis 理想解剖比例</div>
+            <div><span class="solid"></span>实线 = 照片真实特征轮廓</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="chkPhoto" checked>显示照片底图（24% 透明度）</label>
+          <label class="toggle"><input type="checkbox" id="chkCompare" checked>理想 / 真实对比模式</label>
+          <div class="btnrow" style="margin-top:10px">
+            <button id="btnPng">导出 PNG</button>
+            <button id="btnData">导出埋点 JSON</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <div class="canvas-card">
+          <div class="mini-title">
+            <span>Loomis 3D 结构画板</span>
+            <span id="poseBadge" class="tag">姿态源：demo-3d</span>
+          </div>
+          <canvas id="loomisBoard" class="board" width="800" height="800"></canvas>
+        </div>
+        <div class="callout" id="deltaBox" style="display:none"></div>
+        <div id="loomisStatus" class="status-bar">就绪。拖动左侧 3D 姿态滑块体验旋转，或上传照片跑 MediaPipe 4×4 精确拟合。</div>
+        <div class="nav-bar">
+          <button id="btnPrev">← 上一步</button>
+          <span class="pos" id="posLabel">第 1 / 6 步</span>
+          <button id="btnNext" class="primary">下一步 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 工作台 2：端侧水彩明度 & 物理混色 ==================== -->
+    <section id="ws-watercolor" class="workspace">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>1 · 画面来源 &amp; 分析视图</h2>
+          <div class="btnrow">
+            <button id="btnWcDemo" class="secondary">内置静物演示</button>
+            <button id="btnWcUpload">上传参考图</button>
+          </div>
+          <input type="file" id="fileWc" accept="image/*" style="display:none">
+
+          <div class="btnrow" style="margin-top:10px">
+            <button class="wc-mode-btn primary" data-mode="value3">3 阶明度图</button>
+            <button class="wc-mode-btn" data-mode="value5">5 阶明度图</button>
+            <button class="wc-mode-btn" data-mode="wash">湿画色块</button>
+            <button class="wc-mode-btn" data-mode="original">原图</button>
+          </div>
+          <p class="note">水彩核心不是「空间抠图」，而是先看懂黑白灰明度关系，再由浅入深湿画铺底与罩染。</p>
+        </div>
+
+        <div class="card">
+          <h2>2 · 黑白灰明度面积占比</h2>
+          <div id="wcValueBars" class="value-bars"></div>
+        </div>
+
+        <div class="card">
+          <h2>3 · Kubelka-Munk 水彩物理混色</h2>
+          <div id="wcRecipeBox">
+            <p class="note">👆 点击右侧画布任意位置，实时计算 12 色经典水彩颜料配比与清水稀释度。</p>
+          </div>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <div class="canvas-card">
+          <div class="mini-title">
+            <span>水彩明度与吸管取色画布（点击任意处取色）</span>
+            <span class="tag">Kubelka-Munk 物理混色</span>
+          </div>
+          <canvas id="wcBoard" class="board clickable" width="800" height="800"></canvas>
+        </div>
+        <div class="status-bar">提示：在任意视图下点击画面，都会自动从原图采样 5×5 像素均色并求解最接近的 1–2 色水彩配方。</div>
+      </div>
+    </section>
+
+    <!-- ==================== 工作台 3：OpenCV.js 纸稿透视叠图纠错 ==================== -->
+    <section id="ws-critique" class="workspace">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>1 · 拍下你的纸上作品</h2>
+          <div class="btnrow">
+            <button id="btnPaperDemo" class="primary">模拟斜拍纸稿演示</button>
+            <button id="btnPaperUpload">上传纸稿照片</button>
+          </div>
+          <input type="file" id="filePaper" accept="image/*" style="display:none">
+
+          <div class="btnrow" style="margin-top:10px">
+            <button id="btnAutoCV">OpenCV.js 自动识边</button>
+            <button id="btnWarpNow" class="secondary">重新透视拉正</button>
+          </div>
+          <p class="note">支持 OpenCV.js WASM 自动寻边（Canny + findContours + approxPolyDP），未加载时无缝使用端侧纯 JS 8-DOF DLT Homography 矩阵。</p>
+        </div>
+
+        <div class="card">
+          <h2>2 · 叠图对比控制</h2>
+          <div class="slider-row">
+            <label for="rngAlpha">作品叠图强度</label>
+            <input type="range" id="rngAlpha" min="15" max="100" value="68">
+            <span id="valAlpha">68%</span>
+          </div>
+          <div class="btnrow" style="margin-top:10px">
+            <button id="btnFlicker">闪烁对比：关</button>
+          </div>
+          <div class="legend" style="margin-top:10px">
+            <div><span style="color:#386cba;font-weight:700">● 蓝色线</span> = 标准 Loomis 结构参考</div>
+            <div><span style="color:#d04234;font-weight:700">● 砖红线</span> = 拉正后的你的手绘稿</div>
+            <div><span style="color:#3e7a4e;font-weight:700">● 墨绿区</span> = 准确重合命中区域</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>3 · 教练量化诊断（防幻觉）</h2>
+          <div class="score-grid">
+            <div class="score-pill">
+              <div class="num" id="scoreAlign">--</div>
+              <div class="lbl">轮廓形准</div>
+            </div>
+            <div class="score-pill">
+              <div class="num" id="scoreProp">--</div>
+              <div class="lbl">体量比例</div>
+            </div>
+            <div class="score-pill">
+              <div class="num" id="scoreContrast">--</div>
+              <div class="lbl">明暗对比</div>
+            </div>
+          </div>
+          <ol id="critiqueAdvice" class="advice-list">
+            <li>点击「模拟斜拍纸稿演示」或上传你的纸上作品即可生成具体修改建议。</li>
+          </ol>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <div class="split-canvas-grid">
+          <div class="canvas-card">
+            <div class="mini-title">
+              <span>步骤 A · 拖拽 4 个角点框定纸张</span>
+              <span class="tag">透视校正输入</span>
+            </div>
+            <canvas id="paperEditBoard" class="board clickable" width="640" height="640"></canvas>
+          </div>
+          <div class="canvas-card">
+            <div class="mini-title">
+              <span>步骤 B · 透视拉正 + 红蓝叠图纠错</span>
+              <span class="tag">Homography 对齐</span>
+            </div>
+            <canvas id="critiqueBoard" class="board" width="600" height="600"></canvas>
+          </div>
+        </div>
+        <div id="critiqueStatus" class="status-bar">就绪。左侧拖拽纸张四角，右侧实时输出透视拉正后的红蓝叠图对比与具体纠错指令。</div>
+      </div>
+    </section>
+  </main>
+
+  <video id="video" playsinline></video>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

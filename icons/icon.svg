@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="108" fill="#f7f3ea"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#d8d2c4" stroke-width="8"/>
+  <!-- Loomis 颅球 -->
+  <circle cx="256" cy="232" r="134" fill="none" stroke="#3a3a3a" stroke-width="14"/>
+  <!-- 经纬十字线 -->
+  <ellipse cx="256" cy="232" rx="56" ry="134" fill="none" stroke="#7a8fb5" stroke-width="9" stroke-dasharray="16 12"/>
+  <ellipse cx="256" cy="232" rx="134" ry="34" fill="none" stroke="#c0563b" stroke-width="10"/>
+  <!-- 下颌线 -->
+  <path d="M160 286 L192 384 L256 420 L320 384 L352 286" fill="none" stroke="#3a3a3a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 水彩色点 -->
+  <circle cx="388" cy="124" r="24" fill="#c0563b" opacity="0.9"/>
+  <circle cx="420" cy="176" r="16" fill="#4f74a8" opacity="0.85"/>
+</svg>

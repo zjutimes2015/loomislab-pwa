@@ -24,10 +24,10 @@
     </div>
 
     <nav class="tabs" aria-label="功能模块">
-      <button class="tab-btn active" data-tab="loomis">1. 3D 素描结构</button>
-      <button class="tab-btn" data-tab="watercolor">2. 水彩明度 &amp; 混色</button>
-      <button class="tab-btn" data-tab="critique">3. 纸稿透视纠错</button>
-      <button class="tab-btn" data-tab="master">4. 世界名画大师工坊</button>
+      <button class="tab-btn active" data-tab="master">1. 世界名画 5 层教学</button>
+      <button class="tab-btn" data-tab="critique">2. 纸稿拍照纠错</button>
+      <button class="tab-btn" data-tab="watercolor">3. 水彩明度 &amp; 混色</button>
+      <button class="tab-btn" data-tab="loomis">4. 3D 人像结构</button>
     </nav>
 
     <div class="header-right">
@@ -36,8 +36,8 @@
   </header>
 
   <main>
-    <!-- ==================== 工作台 1：3D Loomis 素描结构 ==================== -->
-    <section id="ws-loomis" class="workspace active">
+    <!-- ==================== 工作台 4：3D Loomis 素描结构 ==================== -->
+    <section id="ws-loomis" class="workspace">
       <aside class="sidebar">
         <div class="card">
           <h2>1 · 输入照片（4×4 3D 姿态矩阵）</h2>
@@ -158,9 +158,11 @@
         <div class="card">
           <h2>1 · 拍下你的纸上作品</h2>
           <div class="btnrow">
-            <button id="btnPaperDemo" class="primary">模拟斜拍纸稿演示</button>
-            <button id="btnPaperUpload">上传纸稿照片</button>
+            <button id="btnPaperCamera" class="primary">📷 拍我的纸稿</button>
+            <button id="btnPaperUpload">相册选图</button>
+            <button id="btnPaperDemo" class="secondary">模拟斜拍演示</button>
           </div>
+          <input type="file" id="filePaperCam" accept="image/*" capture="environment" style="display:none">
           <input type="file" id="filePaper" accept="image/*" style="display:none">
 
           <div class="btnrow" style="margin-top:10px">
@@ -204,8 +206,11 @@
             </div>
           </div>
           <ol id="critiqueAdvice" class="advice-list">
-            <li>点击「模拟斜拍纸稿演示」或上传你的纸上作品即可生成具体修改建议。</li>
+            <li>点击「📷 拍我的纸稿」或「模拟斜拍演示」即可生成具体修改建议。</li>
           </ol>
+          <div class="btnrow" style="margin-top:12px">
+            <button id="btnShareReport" class="primary" style="width:100%">📥 生成对比战报 PNG（发小红书/TikTok）</button>
+          </div>
         </div>
       </aside>
 
@@ -230,8 +235,8 @@
       </div>
     </section>
 
-    <!-- ==================== 工作台 4：世界名画大师工坊（把名师请回家） ==================== -->
-    <section id="ws-master" class="workspace">
+    <!-- ==================== 工作台 1（默认首屏）：世界名画大师工坊 ==================== -->
+    <section id="ws-master" class="workspace active">
       <aside class="sidebar">
         <div class="card">
           <h2>1 · 博物馆 CC0 名画库（免 Key）</h2>
@@ -241,6 +246,10 @@
             <button id="btnMasterSearch" class="primary">搜索</button>
           </div>
           <div id="masterSearchResults" class="search-results"></div>
+          <div class="btnrow" style="margin-top:8px">
+            <button id="btnMasterEasel" class="primary">🖼️ 画架全屏跟画</button>
+            <button id="btnMasterQuickCam">📷 拍纸稿打分</button>
+          </div>
           <div class="btnrow" style="margin-top:8px">
             <button id="btnMasterOffline" class="secondary">离线星月夜演示</button>
             <button id="btnMasterToCritique">送入纸稿纠错</button>
@@ -285,6 +294,16 @@
       </div>
     </section>
   </main>
+
+  <div id="easelDock" class="easel-dock" aria-label="画架全屏控制条">
+    <button class="easel-layer-btn active" data-layer="1">1 构图</button>
+    <button class="easel-layer-btn" data-layer="2">2 明度</button>
+    <button class="easel-layer-btn" data-layer="3">3 色块</button>
+    <button class="easel-layer-btn" data-layer="4">4 笔触</button>
+    <button class="easel-layer-btn" data-layer="5">5 高光</button>
+    <button id="btnEaselCam" class="primary">📷 拍纸稿打分</button>
+    <button id="btnEaselExit">✕ 退出全屏</button>
+  </div>
 
   <video id="video" playsinline></video>
   <script type="module" src="./js/app.js"></script>

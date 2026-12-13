@@ -566,6 +566,80 @@ video { display: none; }
   border-color: var(--accent);
 }
 
+/* 画架全屏专注模式（手机/iPad 立在画纸旁使用） */
+.easel-dock {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: rgba(34, 31, 28, 0.92);
+  backdrop-filter: blur(10px);
+  padding: 8px 10px;
+  border-radius: 999px;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 96vw;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+
+.easel-dock button {
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f7f3ea;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.easel-dock button.active,
+.easel-dock button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+body.easel-mode {
+  background: #1d1b19;
+}
+
+body.easel-mode header,
+body.easel-mode #ws-master .sidebar,
+body.easel-mode #ws-master .nav-bar,
+body.easel-mode #ws-master #masterStatus,
+body.easel-mode #ws-master #masterNote {
+  display: none !important;
+}
+
+body.easel-mode main {
+  max-width: 100%;
+  padding: 8px 12px 76px;
+}
+
+body.easel-mode #ws-master .canvas-card {
+  background: #272420;
+  border-color: #3a3530;
+  padding: 8px;
+}
+
+body.easel-mode #ws-master .mini-title {
+  color: #dfd8cc;
+}
+
+body.easel-mode #masterBoard {
+  max-height: calc(100vh - 125px);
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+body.easel-mode .easel-dock {
+  display: flex;
+}
+
 @media (max-width: 860px) {
   .sidebar { flex: 1 1 100%; }
   .split-canvas-grid { grid-template-columns: 1fr; }

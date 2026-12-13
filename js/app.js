@@ -11,6 +11,7 @@ import {
   solveWatercolorRecipe,
 } from './watercolor.js';
 import {
+  buildShareReportCanvas,
   createDemoSkewedPaper,
   detectPaperCornersCV,
   isOpenCVReady,
@@ -31,7 +32,7 @@ import {
 const $ = (id) => document.getElementById(id);
 
 const S = {
-  tab: 'loomis',
+  tab: 'master',
   // Loomis 状态
   step: 1,
   maxStep: LOOMIS_STEPS.length,
@@ -57,6 +58,7 @@ const S = {
   flickerTimer: null,
   flickerState: 'both',
   customRefCanvas: null, // 若从名画工坊送入纠错，优先作为参考线稿
+  lastCritiqueReport: null,
   // 世界名画大师工坊状态
   masterMeta: CURATED_MASTERPIECES[0],
   masterSource: null,
@@ -402,6 +404,7 @@ function runWarpAndOverlay() {
 
   const alpha = Number($('rngAlpha').value) / 100;
   const report = renderOverlayAndCritique($('critiqueBoard'), refCanvas, warped, alpha, S.flickerState);
+  S.lastCritiqueReport = report;
 
   $('scoreAlign').textContent = `${report.alignScore}`;
   $('scoreProp').textContent = `${report.proportionScore}`;
@@ -476,6 +479,9 @@ function renderMasterStudio() {
   document.querySelectorAll('#masterLayerList .step').forEach((el, i) => {
     el.classList.toggle('active', i + 1 === S.masterLayer);
     el.classList.toggle('done', i + 1 < S.masterLayer);
+  });
+  document.querySelectorAll('.easel-layer-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.layer) === S.masterLayer);
   });
   document.querySelectorAll('.guide-btn').forEach((b) => {
     b.classList.toggle('primary', b.dataset.guide === S.masterGuide);
@@ -684,16 +690,13 @@ function init() {
     pickWatercolorAt(x, y);
   };
 
-  // 纸稿纠错模块绑定
-  $('btnPaperDemo').onclick = runDemoSkewedPaper;
-  $('btnPaperUpload').onclick = () => $('filePaper').click();
-  $('filePaper').onchange = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
+  // 纸稿纠错模块绑定（支持后置相机直拍 + 相册上传）
+  const handlePaperFile = (file) => {
+    if (!file) return;
+    document.body.classList.remove('easel-mode');
     const img = new Image();
     img.onload = () => {
       S.paperSource = toSquareCanvas(img, img.width, img.height, 640, '#3a332c');
-      // 若 OpenCV 已就绪则尝试自动识边
       const auto = detectPaperCornersCV(S.paperSource);
       S.paperCorners = auto || [
         { x: 60, y: 60 },
@@ -701,11 +704,48 @@ function init() {
         { x: 580, y: 580 },
         { x: 60, y: 580 },
       ];
-      drawCornerEditor();
-      runWarpAndOverlay();
+      if (S.tab !== 'critique') switchTab('critique');
+      else {
+        drawCornerEditor();
+        runWarpAndOverlay();
+      }
       URL.revokeObjectURL(img.src);
     };
-    img.src = URL.createObjectURL(f);
+    img.src = URL.createObjectURL(file);
+  };
+
+  $('btnPaperDemo').onclick = runDemoSkewedPaper;
+  $('btnPaperCamera').onclick = () => $('filePaperCam').click();
+  $('btnPaperUpload').onclick = () => $('filePaper').click();
+  $('filePaperCam').onchange = (e) => {
+    handlePaperFile(e.target.files[0]);
+    e.target.value = '';
+  };
+  $('filePaper').onchange = (e) => {
+    handlePaperFile(e.target.files[0]);
+    e.target.value = '';
+  };
+
+  $('btnShareReport').onclick = () => {
+    if (!S.warpedUser || !S.lastCritiqueReport) {
+      setStatus('critiqueStatus', '请先拍照或点击「模拟斜拍演示」生成批改结果，再导出战报！', 'err');
+      return;
+    }
+    const refVisual = S.customRefCanvas && S.masterSource ? S.masterSource : getReferenceLineartCanvas();
+    const title = S.customRefCanvas && S.masterMeta ? (S.masterMeta.zhTitle || S.masterMeta.title) : 'Loomis 人像结构';
+    const reportCanvas = buildShareReportCanvas({
+      refVisualCanvas: refVisual,
+      warpedUserCanvas: S.warpedUser,
+      overlayCanvas: $('critiqueBoard'),
+      title,
+      scores: S.lastCritiqueReport,
+    });
+    const a = document.createElement('a');
+    a.download = `loomislab-report-${Date.now()}.png`;
+    a.href = reportCanvas.toDataURL('image/png');
+    a.click();
+    logEvent('export_png', { kind: 'share_report', alignScore: S.lastCritiqueReport.alignScore });
+    setStatus('critiqueStatus', '已生成 1080×1350（4:5 黄金比例）对比战报 PNG，可直接发小红书 / TikTok！', 'ok');
   };
 
   $('btnAutoCV').onclick = async () => {
@@ -870,20 +910,41 @@ function init() {
     }
   };
 
-  $('btnMasterToCritique').onclick = () => {
+  const prepMasterRefForCritique = () => {
     if (!S.masterSource) return;
     const refC = document.createElement('canvas');
     refC.width = 600; refC.height = 600;
     renderMasterLayer(refC, S.masterSource, 1, S.masterGuide);
     S.customRefCanvas = refC;
-    S.paperSource = null;
-    switchTab('critique');
-    setStatus('critiqueStatus', `已将《${S.masterMeta.zhTitle || S.masterMeta.title}》第 1 层线稿设为纠错参考标准，点击上传你的临摹纸稿或直接看演示！`, 'ok');
   };
 
-  // 初始化默认画面
+  $('btnMasterToCritique').onclick = () => {
+    prepMasterRefForCritique();
+    S.paperSource = null;
+    switchTab('critique');
+    setStatus('critiqueStatus', `已将《${S.masterMeta.zhTitle || S.masterMeta.title}》第 1 层线稿设为纠错参考标准，点「📷 拍我的纸稿」立刻打分！`, 'ok');
+  };
+
+  // 名画工坊直接一键拍照批改 & 画架全屏专注模式
+  const triggerMasterCameraCritique = () => {
+    prepMasterRefForCritique();
+    $('filePaperCam').click();
+  };
+  $('btnMasterQuickCam').onclick = triggerMasterCameraCritique;
+  $('btnEaselCam').onclick = triggerMasterCameraCritique;
+  $('btnMasterEasel').onclick = () => {
+    document.body.classList.add('easel-mode');
+    logEvent('switch_tab', { to: 'easel_mode' });
+  };
+  $('btnEaselExit').onclick = () => document.body.classList.remove('easel-mode');
+  document.querySelectorAll('.easel-layer-btn').forEach((b) => {
+    b.onclick = () => gotoMasterLayer(Number(b.dataset.layer));
+  });
+
+  // 初始化默认画面：直接进入「世界名画大师工坊」首屏
   renderLoomis();
-  logEvent('page_open', { cvReady: isOpenCVReady() });
+  loadMasterpieceArtwork(CURATED_MASTERPIECES[0]);
+  logEvent('page_open', { cvReady: isOpenCVReady(), landing: 'master' });
 }
 
 init();

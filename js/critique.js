@@ -484,3 +484,108 @@ export function createDemoSkewedPaper(refCanvas) {
   ctx.putImageData(outImg, 0, 0);
   return { canvas: c, trueCorners: corners };
 }
+
+/**
+ * 生成 1080×1350（小红书/Instagram 4:5 黄金比例）对比战报 PNG
+ */
+export function buildShareReportCanvas({ refVisualCanvas, warpedUserCanvas, overlayCanvas, title, scores }) {
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+
+  // 温润艺术纸底色 + 细边框
+  ctx.fillStyle = '#f7f3ea';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#d9d2c4';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(28, 28, W - 56, H - 56);
+
+  // 顶部标题区
+  ctx.fillStyle = '#c0563b';
+  ctx.font = 'bold 28px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('LoomisLab · 把名师请回家', 64, 96);
+
+  ctx.fillStyle = '#262523';
+  ctx.font = 'bold 42px "PingFang SC","Microsoft YaHei",sans-serif';
+  const safeTitle = (title || '名画临摹打卡').slice(0, 22);
+  ctx.fillText(`《${safeTitle}》临摹批改战报`, 64, 156);
+
+  // 中部左右对比框（左：原画/参考，右：用户拉正作品）
+  const boxW = 456, boxH = 456, topY = 196;
+  const drawFramed = (src, x, y, w, h, label) => {
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(x, y, w, h + 46);
+    ctx.strokeStyle = '#d9d2c4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h + 46);
+    if (src) {
+      const s = Math.min((w - 16) / src.width, (h - 16) / src.height);
+      const dw = src.width * s, dh = src.height * s;
+      ctx.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
+    ctx.fillStyle = '#6d6960';
+    ctx.font = 'bold 22px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(label, x + 16, y + h + 32);
+  };
+
+  drawFramed(refVisualCanvas, 64, topY, boxW, boxH, '大师标准 / 参考');
+  drawFramed(warpedUserCanvas, 560, topY, boxW, boxH, '我的纸上临摹（透视拉正）');
+
+  // 下半区：左侧红蓝叠图缩略 + 右侧三维评分与点评
+  const botY = 736;
+  drawFramed(overlayCanvas, 64, botY, 360, 360, '红蓝叠图 · 绿=精准重合');
+
+  // 三维评分卡片
+  const items = [
+    { lbl: '轮廓形准', val: scores?.alignScore ?? '--' },
+    { lbl: '体量比例', val: scores?.proportionScore ?? '--' },
+    { lbl: '明暗对比', val: scores?.contrastScore ?? '--' },
+  ];
+  items.forEach((it, idx) => {
+    const px = 456 + idx * 190;
+    ctx.fillStyle = '#fffdf8';
+    ctx.fillRect(px, botY, 174, 132);
+    ctx.strokeStyle = '#d9d2c4';
+    ctx.strokeRect(px, botY, 174, 132);
+    ctx.fillStyle = '#c0563b';
+    ctx.font = 'bold 54px system-ui,sans-serif';
+    ctx.fillText(`${it.val}`, px + 26, botY + 72);
+    ctx.fillStyle = '#6d6960';
+    ctx.font = '22px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(it.lbl, px + 26, botY + 112);
+  });
+
+  // 教练核心评语框
+  ctx.fillStyle = '#fdf3ef';
+  ctx.fillRect(456, botY + 156, 554, 250);
+  ctx.strokeStyle = '#e8c4b8';
+  ctx.strokeRect(456, botY + 156, 554, 250);
+  ctx.fillStyle = '#c0563b';
+  ctx.font = 'bold 24px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('AI 教练核心点评：', 480, botY + 200);
+
+  ctx.fillStyle = '#262523';
+  ctx.font = '22px "PingFang SC","Microsoft YaHei",sans-serif';
+  const lines = (scores?.advice || ['已完成首轮纸稿透视对齐，继续打磨暗部层次！']).slice(0, 2);
+  let ty = botY + 244;
+  for (const line of lines) {
+    // 简易按 21 字换行
+    const chunks = line.match(/.{1,21}/g) || [line];
+    for (const ch of chunks.slice(0, 2)) {
+      ctx.fillText(ch, 480, ty);
+      ty += 34;
+    }
+    ty += 8;
+  }
+
+  // 底部品牌水印
+  ctx.fillStyle = '#847f75';
+  ctx.font = '20px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('端侧零成本 AI 绘画教练 · 5 层古典名画拆解 + 透视叠图批改', 64, H - 72);
+  ctx.fillStyle = '#c0563b';
+  ctx.font = 'bold 20px system-ui,sans-serif';
+  ctx.fillText('zjutimes2015.github.io/loomislab-pwa', 660, H - 72);
+
+  return c;
+}

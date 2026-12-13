@@ -1,4 +1,4 @@
-const CACHE_NAME = 'loomislab-pwa-v2.0.1';
+const CACHE_NAME = 'loomislab-pwa-v2.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './js/loomis.js',
   './js/watercolor.js',
   './js/critique.js',
+  './js/masterpiece.js',
   './icons/icon.svg',
 ];
 

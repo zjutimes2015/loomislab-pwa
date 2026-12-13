@@ -18,6 +18,15 @@ import {
   renderOverlayAndCritique,
   warpPaperToSquare,
 } from './critique.js';
+import {
+  CURATED_MASTERPIECES,
+  MASTER_LAYERS,
+  createOfflineMasterpieceDemo,
+  extractMasterPalette,
+  getAicImageUrl,
+  renderMasterLayer,
+  searchAicPublicDomain,
+} from './masterpiece.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,6 +56,13 @@ const S = {
   warpedUser: null,
   flickerTimer: null,
   flickerState: 'both',
+  customRefCanvas: null, // 若从名画工坊送入纠错，优先作为参考线稿
+  // 世界名画大师工坊状态
+  masterMeta: CURATED_MASTERPIECES[0],
+  masterSource: null,
+  masterLayer: 1,
+  masterGuide: 'thirds',
+  masterPalette: [],
   // 匿名学习埋点（仅存本地 localStorage）
   events: JSON.parse(localStorage.getItem('loomislab_events_v2') || '[]'),
   stepEnter: performance.now(),
@@ -58,6 +74,8 @@ const CLOUD_ANALYTICS_EVENTS = new Set([
   'analyze_ok',
   'wc_pick_color',
   'critique_run',
+  'master_load',
+  'master_layer',
   'export_png',
   'demo_loomis',
 ]);
@@ -122,6 +140,12 @@ function switchTab(tab) {
     else {
       drawCornerEditor();
       runWarpAndOverlay();
+    }
+  } else if (tab === 'master') {
+    if (!S.masterSource) {
+      loadMasterpieceArtwork(CURATED_MASTERPIECES[0]);
+    } else {
+      renderMasterStudio();
     }
   }
 }
@@ -206,6 +230,7 @@ async function analyzeFaceCanvas(imgCanvas) {
 
 /** 导出干净参考线稿供「纸稿透视纠错」使用 */
 function getReferenceLineartCanvas() {
+  if (S.customRefCanvas) return S.customRefCanvas;
   const c = document.createElement('canvas');
   c.width = 600;
   c.height = 600;
@@ -396,6 +421,121 @@ function runDemoSkewedPaper() {
   setStatus('critiqueStatus', '已生成「模拟斜拍纸稿」演示（故意略偏右且偏宽 10%），拖动左侧 4 个红点可实时重新拉正！', 'ok');
 }
 
+/* ==================== 4.5 模块四：世界名画大师工坊 ==================== */
+function fitToCanvas(img, w = 800, h = 600) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f6f2e8';
+  ctx.fillRect(0, 0, w, h);
+  const s = Math.min(w / img.width, h / img.height);
+  ctx.drawImage(img, (w - img.width * s) / 2, (h - img.height * s) / 2, img.width * s, img.height * s);
+  return c;
+}
+
+function renderMasterPaletteRecipe(rgb) {
+  const recipe = solveWatercolorRecipe(rgb);
+  const box = $('masterRecipeBox');
+  const rgbCss = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+  if (recipe.isWhitePaper) {
+    box.innerHTML = `<div class="callout">${recipe.tip}</div>`;
+    return;
+  }
+  const items = recipe.ingredients
+    .map(
+      (ing) => `
+    <div class="recipe-item">
+      <span class="recipe-dot" style="background:${rgbCss(ing.rgb)}"></span>
+      <span><b>${ing.name}</b></span>
+      <span style="margin-left:auto;font-weight:700">${ing.pct}%</span>
+    </div>`
+    )
+    .join('');
+  box.innerHTML = `
+    <div class="recipe-list">
+      ${items}
+      <div class="recipe-item">
+        <span class="recipe-dot" style="background:#eef5fc"></span>
+        <span><b>清水/调色油稀释</b></span>
+        <span style="margin-left:auto;font-weight:700">${recipe.waterPct}%</span>
+      </div>
+    </div>
+    <p class="note" style="margin-top:6px">匹配度 ${recipe.matchAccuracy}% · ${recipe.tip}</p>`;
+}
+
+function renderMasterStudio() {
+  if (!S.masterSource) return;
+  renderMasterLayer($('masterBoard'), S.masterSource, S.masterLayer, S.masterGuide);
+  $('masterTitle').textContent = `${S.masterMeta.zhTitle || S.masterMeta.title} — ${S.masterMeta.artist}`;
+  $('masterMeta').textContent = `${S.masterMeta.date || 'CC0'} · 第 ${S.masterLayer}/5 层`;
+  $('masterNote').innerHTML = `<b>大师技法拆解：</b>${S.masterMeta.note}`;
+  $('masterPosLabel').textContent = `第 ${S.masterLayer} / 5 层`;
+  $('btnMasterPrev').disabled = S.masterLayer <= 1;
+  $('btnMasterNext').disabled = S.masterLayer >= 5;
+
+  document.querySelectorAll('#masterLayerList .step').forEach((el, i) => {
+    el.classList.toggle('active', i + 1 === S.masterLayer);
+    el.classList.toggle('done', i + 1 < S.masterLayer);
+  });
+  document.querySelectorAll('.guide-btn').forEach((b) => {
+    b.classList.toggle('primary', b.dataset.guide === S.masterGuide);
+  });
+
+  // 渲染 6 色大师色盘
+  const palEl = $('masterPalette');
+  palEl.innerHTML = '';
+  S.masterPalette.forEach((rgb) => {
+    const chip = document.createElement('button');
+    chip.className = 'palette-chip';
+    chip.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    chip.title = `RGB(${rgb.join(',')}) 点击查看调色配方`;
+    chip.onclick = () => renderMasterPaletteRecipe(rgb);
+    palEl.appendChild(chip);
+  });
+}
+
+function gotoMasterLayer(n) {
+  S.masterLayer = Math.max(1, Math.min(5, n));
+  logEvent('master_layer', { layer: S.masterLayer, artworkId: S.masterMeta?.id || 0 });
+  renderMasterStudio();
+}
+
+function loadMasterpieceArtwork(meta) {
+  S.masterMeta = meta;
+  S.masterGuide = meta.guide || 'thirds';
+  setStatus('masterStatus', `正在从芝加哥艺术博物馆 IIIF 拉取高清真迹《${meta.zhTitle || meta.title}》…`);
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    S.masterSource = fitToCanvas(img, 800, 600);
+    S.masterPalette = extractMasterPalette(S.masterSource, 6);
+    S.masterLayer = 1;
+    renderMasterStudio();
+    if (S.masterPalette.length) renderMasterPaletteRecipe(S.masterPalette[0]);
+    setStatus('masterStatus', `已载入 AIC CC0 真迹《${meta.zhTitle || meta.title}》，点击右侧「下一层」体验构图→明度→色块→笔触流场→高光！`, 'ok');
+    logEvent('master_load', { artworkId: meta.id, source: 'aic-iiif' });
+  };
+  img.onerror = () => {
+    S.masterSource = createOfflineMasterpieceDemo();
+    S.masterMeta = {
+      id: 0,
+      zhTitle: '星月夜风格漩涡示范（离线兜底）',
+      title: 'Starry Swirl Demo',
+      artist: 'Offline Procedural Master',
+      date: 'Demo',
+      guide: 'golden',
+      note: '当前网络无法直连芝加哥博物馆 IIIF，已自动切换为离线星月夜示范画，可完整体验 5 层拆解与漩涡笔触方向流场。',
+    };
+    S.masterPalette = extractMasterPalette(S.masterSource, 6);
+    S.masterLayer = 4;
+    renderMasterStudio();
+    if (S.masterPalette.length) renderMasterPaletteRecipe(S.masterPalette[0]);
+    setStatus('masterStatus', '博物馆图源加载超时，已无缝切换为离线星月夜演示（默认展示第 4 层笔触流场）。', 'err');
+  };
+  img.src = getAicImageUrl(meta.image_id, 843);
+}
+
 /* ==================== 5. 事件绑定与启动 ==================== */
 function init() {
   // PWA Service Worker 注册
@@ -421,9 +561,13 @@ function init() {
   $('btnPrev').onclick = () => gotoStep(S.step - 1);
   $('btnNext').onclick = () => gotoStep(S.step + 1);
   document.addEventListener('keydown', (e) => {
-    if (S.tab !== 'loomis') return;
-    if (e.key === 'ArrowRight') gotoStep(S.step + 1);
-    if (e.key === 'ArrowLeft') gotoStep(S.step - 1);
+    if (S.tab === 'loomis') {
+      if (e.key === 'ArrowRight') gotoStep(S.step + 1);
+      if (e.key === 'ArrowLeft') gotoStep(S.step - 1);
+    } else if (S.tab === 'master') {
+      if (e.key === 'ArrowRight') gotoMasterLayer(S.masterLayer + 1);
+      if (e.key === 'ArrowLeft') gotoMasterLayer(S.masterLayer - 1);
+    }
   });
 
   $('btnDemo').onclick = () => {
@@ -651,6 +795,91 @@ function init() {
   editCanvas.addEventListener('touchstart', onDown, { passive: false });
   window.addEventListener('touchmove', onMove, { passive: false });
   window.addEventListener('touchend', onUp);
+
+  // 世界名画大师工坊绑定
+  const presetBox = $('masterPresets');
+  CURATED_MASTERPIECES.forEach((m) => {
+    const b = document.createElement('button');
+    b.textContent = m.zhTitle;
+    b.onclick = () => loadMasterpieceArtwork(m);
+    presetBox.appendChild(b);
+  });
+
+  const layerList = $('masterLayerList');
+  MASTER_LAYERS.forEach((l, i) => {
+    const el = document.createElement('div');
+    el.className = 'step';
+    el.innerHTML = `<div class="t">${l.t}</div><div class="d">${l.d}</div>`;
+    el.onclick = () => gotoMasterLayer(i + 1);
+    layerList.appendChild(el);
+  });
+
+  document.querySelectorAll('.guide-btn').forEach((b) => {
+    b.onclick = () => {
+      S.masterGuide = b.dataset.guide;
+      S.masterLayer = 1;
+      renderMasterStudio();
+    };
+  });
+
+  $('btnMasterPrev').onclick = () => gotoMasterLayer(S.masterLayer - 1);
+  $('btnMasterNext').onclick = () => gotoMasterLayer(S.masterLayer + 1);
+
+  $('btnMasterOffline').onclick = () => {
+    S.masterSource = createOfflineMasterpieceDemo();
+    S.masterMeta = {
+      id: 0,
+      zhTitle: '星月夜风格漩涡示范',
+      title: 'Starry Swirl Demo',
+      artist: 'Offline Procedural Master',
+      date: 'Demo',
+      guide: 'golden',
+      note: '离线程序化示范画：重点观察第 4 层 2×2 结构张量如何精准捕捉漩涡云带的弧形运笔流场与左侧柏树的垂直笔触！',
+    };
+    S.masterGuide = 'golden';
+    S.masterPalette = extractMasterPalette(S.masterSource, 6);
+    S.masterLayer = 4;
+    renderMasterStudio();
+    if (S.masterPalette.length) renderMasterPaletteRecipe(S.masterPalette[0]);
+    setStatus('masterStatus', '已载入离线星月夜示范（当前第 4 层：笔触走向流场）。', 'ok');
+  };
+
+  $('btnMasterSearch').onclick = async () => {
+    const q = $('masterQuery').value.trim();
+    if (!q) return;
+    setStatus('masterStatus', `正在芝加哥艺术博物馆 CC0 馆藏中搜索「${q}」…`);
+    try {
+      const results = await searchAicPublicDomain(q, 6);
+      const box = $('masterSearchResults');
+      if (!results.length) {
+        box.innerHTML = `<p class="note">未找到「${q}」对应的公版画作，试试英文大师名如 Monet / Rembrandt / Cezanne / Renoir。</p>`;
+        setStatus('masterStatus', '无匹配结果。');
+        return;
+      }
+      box.innerHTML = '';
+      results.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.className = 'search-item';
+        btn.textContent = `${item.title} — ${item.artist} (${item.date})`;
+        btn.onclick = () => loadMasterpieceArtwork(item);
+        box.appendChild(btn);
+      });
+      setStatus('masterStatus', `找到 ${results.length} 幅 CC0 公版画作，点击任意一幅即可开始 5 层教学！`, 'ok');
+    } catch (e) {
+      setStatus('masterStatus', `搜索失败：${e.message}（可先点击「离线星月夜演示」体验全部 5 层算法）`, 'err');
+    }
+  };
+
+  $('btnMasterToCritique').onclick = () => {
+    if (!S.masterSource) return;
+    const refC = document.createElement('canvas');
+    refC.width = 600; refC.height = 600;
+    renderMasterLayer(refC, S.masterSource, 1, S.masterGuide);
+    S.customRefCanvas = refC;
+    S.paperSource = null;
+    switchTab('critique');
+    setStatus('critiqueStatus', `已将《${S.masterMeta.zhTitle || S.masterMeta.title}》第 1 层线稿设为纠错参考标准，点击上传你的临摹纸稿或直接看演示！`, 'ok');
+  };
 
   // 初始化默认画面
   renderLoomis();

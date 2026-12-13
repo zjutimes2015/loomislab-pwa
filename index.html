@@ -27,6 +27,7 @@
       <button class="tab-btn active" data-tab="loomis">1. 3D 素描结构</button>
       <button class="tab-btn" data-tab="watercolor">2. 水彩明度 &amp; 混色</button>
       <button class="tab-btn" data-tab="critique">3. 纸稿透视纠错</button>
+      <button class="tab-btn" data-tab="master">4. 世界名画大师工坊</button>
     </nav>
 
     <div class="header-right">
@@ -226,6 +227,61 @@
           </div>
         </div>
         <div id="critiqueStatus" class="status-bar">就绪。左侧拖拽纸张四角，右侧实时输出透视拉正后的红蓝叠图对比与具体纠错指令。</div>
+      </div>
+    </section>
+
+    <!-- ==================== 工作台 4：世界名画大师工坊（把名师请回家） ==================== -->
+    <section id="ws-master" class="workspace">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>1 · 博物馆 CC0 名画库（免 Key）</h2>
+          <div id="masterPresets" class="btnrow"></div>
+          <div class="search-row" style="margin-top:10px">
+            <input type="text" id="masterQuery" placeholder="搜芝加哥博物馆公版画（如 Rembrandt / Degas）">
+            <button id="btnMasterSearch" class="primary">搜索</button>
+          </div>
+          <div id="masterSearchResults" class="search-results"></div>
+          <div class="btnrow" style="margin-top:8px">
+            <button id="btnMasterOffline" class="secondary">离线星月夜演示</button>
+            <button id="btnMasterToCritique">送入纸稿纠错</button>
+          </div>
+          <p class="note">直连芝加哥艺术博物馆（AIC）CC0 公版开放 API + IIIF 超清图源，0 版权风险、0 后端费用。</p>
+        </div>
+
+        <div class="card">
+          <h2>2 · 古典 5 层拆解教学</h2>
+          <div class="steps" id="masterLayerList"></div>
+          <div class="btnrow" style="margin-top:10px">
+            <button class="guide-btn primary" data-guide="thirds">三分法</button>
+            <button class="guide-btn" data-guide="golden">黄金螺旋</button>
+            <button class="guide-btn" data-guide="diagonals">巴洛克对角</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>3 · 大师 6 色主色盘（点色算配方）</h2>
+          <div id="masterPalette" class="palette-strip"></div>
+          <div id="masterRecipeBox" style="margin-top:8px">
+            <p class="note">点击上方任意色块，立即用 Kubelka-Munk 模型算出颜料调配比例。</p>
+          </div>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <div class="canvas-card">
+          <div class="mini-title">
+            <span id="masterTitle">世界名画大师工坊</span>
+            <span id="masterMeta" class="tag">AIC CC0 · 5 层教学</span>
+          </div>
+          <canvas id="masterBoard" class="board" width="800" height="600"></canvas>
+        </div>
+        <div class="callout info" id="masterNote">正在载入名画…</div>
+        <div id="masterStatus" class="status-bar">提示：第 4 层使用 2×2 结构张量实时计算名画真实运笔切线方向（红箭头=强笔触方向，蓝箭头=过渡笔触）。</div>
+        <div class="nav-bar">
+          <button id="btnMasterPrev">← 上一层</button>
+          <span class="pos" id="masterPosLabel">第 1 / 5 层</span>
+          <button id="btnMasterNext" class="primary">下一层 →</button>
+        </div>
       </div>
     </section>
   </main>

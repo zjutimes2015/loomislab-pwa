@@ -506,6 +506,66 @@ label.toggle {
 
 video { display: none; }
 
+/* 名画大师工坊样式 */
+.search-row {
+  display: flex;
+  gap: 6px;
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  background: #fff;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.search-item {
+  font-size: 11px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.search-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.palette-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.palette-chip {
+  height: 36px;
+  border-radius: 7px;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+.palette-chip:hover {
+  transform: scale(1.07);
+  border-color: var(--accent);
+}
+
 @media (max-width: 860px) {
   .sidebar { flex: 1 1 100%; }
   .split-canvas-grid { grid-template-columns: 1fr; }
